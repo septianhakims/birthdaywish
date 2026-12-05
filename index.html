@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Happy Birthday, Mba Alma! 💖</title>
+
+  <!-- Font: serif elegan untuk judul, sans-serif bersih untuk teks -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500;1,700&family=Poppins:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Import map: Three.js + GSAP dari CDN, tanpa build step -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+        "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/index.js",
+        "gsap/": "https://cdn.jsdelivr.net/npm/gsap@3.13.0/"
+      }
+    }
+  </script>
+</head>
+<body class="locked">
+  <!-- Scene 3D (fixed di belakang) -->
+  <canvas id="webgl"></canvas>
+
+  <!-- 1. Intro / gate -->
+  <div id="gate">
+    <div class="gate-inner">
+      <p class="gate-hint">A little surprise for you…</p>
+      <div class="btn-wrap">
+        <span class="pulse"></span>
+        <button id="openBtn" class="btn">Open the Surprise 🎁</button>
+      </div>
+    </div>
+  </div>
+
+  <button id="muteBtn" class="mute" aria-label="Mute music">🔊</button>
+
+  <main id="main">
+    <!-- 2. Hero 3D -->
+    <section id="hero" class="panel">
+      <p class="eyebrow" id="ageBadge"></p>
+      <h1 id="title"><span class="t1">Happy Birthday,</span><span class="t2" id="titleName">Mba Alma!</span></h1>
+      <div class="scroll-hint" id="scrollHint">SCROLL DOWN ↓</div>
+    </section>
+
+    <!-- 3. Tiup lilin -->
+    <section id="candle" class="panel">
+      <h2 class="wish" id="wish">Make a wish ✨</h2>
+      <p class="instr" id="candleInstr">Tap the candles to blow them out 🕯️</p>
+    </section>
+
+    <!-- 4. Ucapan + foto -->
+    <section id="gallery">
+      <div class="gallery-inner">
+        <h2 class="section-title" id="galleryTitle">Here's to You 🥂</h2>
+        <figure class="card photo-card" id="photoCard">
+          <div class="card-inner">
+            <div class="photo"><img id="photoImg" alt=""><span class="ph">Photo</span></div>
+            <figcaption id="photoCaption"></figcaption>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <!-- 5. Ucapan / surat -->
+    <section id="letter">
+      <div class="letter-stage">
+        <h2 class="section-title letter-title">A Letter for You</h2>
+        <div class="envelope" id="envelope">
+          <div class="env-back"></div>
+          <div class="env-paper" id="envPaper"></div>
+          <div class="env-front"></div>
+          <div class="env-flap" id="envFlap"></div>
+          <div class="env-seal" id="envSeal">💌</div>
+        </div>
+        <article class="paper" id="paper"></article>
+      </div>
+    </section>
+
+    <!-- 6. Penutup -->
+    <section id="finale" class="panel">
+      <h2 class="finale-text" id="finaleText"></h2>
+      <button id="replayBtn" class="btn">Replay ↺</button>
+    </section>
+  </main>
+
+  <script type="module">
+    /* =========================================================
+       KUSTOMISASI — ubah bagian ini saja
+       ========================================================= */
+    const CONFIG = {
+      name: "Mba Alma",
+      age: null, // isi angka (mis. 25) jika ingin ditampilkan
+      // Pisahkan baris dengan \n. Baris kosong = jarak antar paragraf.
+      message: `Happy birthday, Mba Alma!
+
+Semoga di usia yang baru ini, Mba selalu diberikan kesehatan, kebahagiaan, dan kemudahan dalam setiap langkah.
+
+Semoga semua hal baik yang selama ini Mba harapkan satu per satu bisa terwujud. Semoga selalu dikelilingi orang-orang yang tulus, diberikan banyak alasan untuk tersenyum, dan tidak pernah kekurangan hal-hal indah dalam hidup.
+
+Enjoy your special day, Mba Alma. You deserve all the happiness in the world!`,
+      photo: "assets/photos/photo1.jpg",
+      caption: "Mba Alma", // teks di bawah foto
+      music: "assets/music/Harry Styles - Coming Up Roses (Instrumental).mp3", // kosongkan ("") jika tanpa musik
+      musicStart: 150, // detik mulai lagu (150 = 2:30)
+      candles: "23", // angka pada lilin di atas kue
+    };
+
+    /* =========================================================
+       Import
+       ========================================================= */
+    import * as THREE from "three";
+    import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+    import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+    import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+    import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+    import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+    import { FontLoader } from "three/addons/loaders/FontLoader.js";
+    import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
+    import { gsap } from "gsap";
+    import { ScrollTrigger } from "gsap/ScrollTrigger.js";
+    import { ScrollToPlugin } from "gsap/ScrollToPlugin.js";
+    import { SplitText } from "gsap/SplitText.js";
+
+    gsap.registerPlugin(ScrollTrigger, ScrollToPlugin, SplitText);
+    ScrollTrigger.config({ ignoreMobileResize: true });
+    history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
+
+    /* =========================================================
+       Kualitas per perangkat (partikel lebih sedikit di mobile)
+       ========================================================= */
+    const IS_MOBILE = matchMedia("(max-width: 767px), (pointer: coarse)").matches;
+    const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const Q = {
+      dpr: Math.min(devicePixelRatio, IS_MOBILE ? 1.5 : 2),
+      stars: IS_MOBILE ? 500 : 1400,
+      balloons: IS_MOBILE ? 5 : 9,
+      confetti: IS_MOBILE ? 160 : 360,
+      sparks: IS_MOBILE ? 1500 : 3500,
+      burst: IS_MOBILE ? 70 : 140,
+    };
+    const MOTION = REDUCED ? 0.3 : 1; // skala gerak idle
+    const rand = (a, b) => a + Math.random() * (b - a);
+
+    /* =========================================================
+       Isi DOM dari CONFIG
+       ========================================================= */
+    const $ = (s) => document.querySelector(s);
+    document.title = `Happy Birthday, ${CONFIG.name}! 💖`;
+    $("#titleName").textContent = `${CONFIG.name}!`;
+    if (CONFIG.age) $("#ageBadge").textContent = `Turning ${CONFIG.age} 🎂`;
+    $("#finaleText").textContent = `Wishing you a long life, good health, and endless happiness, ${CONFIG.name} 💖`;
+
+    // Galeri: foto gagal dimuat -> tampil placeholder
+    // Foto: gagal dimuat -> tampil placeholder
+    const photoImg = $("#photoImg");
+    photoImg.alt = CONFIG.name;
+    photoImg.addEventListener("error", () => {
+      photoImg.remove();
+      $("#photoCard").classList.add("is-placeholder");
+    });
+    photoImg.src = CONFIG.photo;
+    $("#photoCaption").textContent = CONFIG.caption;
+
+    // Surat: satu <p> per baris pesan
+    const paper = $("#paper");
+    CONFIG.message.split("\n").forEach((txt) => {
+      const p = document.createElement("p");
+      p.className = txt.trim() ? "line" : "line spacer";
+      p.textContent = txt;
+      paper.appendChild(p);
+    });
+
+    /* =========================================================
+       Musik latar + tombol mute
+       ========================================================= */
+    const muteBtn = $("#muteBtn");
+    let audio = null;
+    let wantMusic = false; // true setelah tombol kejutan diklik
+    if (CONFIG.music) {
+      audio = new Audio();
+      audio.volume = 0.6;
+      // Mulai dari CONFIG.musicStart; saat lagu habis, ulang lagi dari titik itu
+      const toStart = () => { if (audio.duration > CONFIG.musicStart) audio.currentTime = CONFIG.musicStart; };
+      audio.addEventListener("loadedmetadata", toStart);
+      audio.addEventListener("ended", () => { toStart(); audio.play().catch(() => {}); });
+      audio.addEventListener("error", () => { audio = null; muteBtn.style.display = "none"; });
+      // Muat utuh ke memori (blob) supaya lompat ke detik tertentu jalan di server mana pun.
+      // encodeURI: nama file boleh pakai spasi. Gagal fetch (mis. dibuka via file://) -> pakai URL langsung.
+      const url = encodeURI(CONFIG.music);
+      const setSrc = (src) => { audio.src = src; if (wantMusic) audio.play().catch(() => {}); };
+      fetch(url)
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        .then((b) => setSrc(URL.createObjectURL(b)))
+        .catch(() => setSrc(url));
+    } else muteBtn.style.display = "none";
+    muteBtn.addEventListener("click", () => {
+      if (!audio) return;
+      audio.muted = !audio.muted;
+      muteBtn.textContent = audio.muted ? "🔇" : "🔊";
+      muteBtn.setAttribute("aria-label", audio.muted ? "Unmute music" : "Mute music");
+    });
+
+    /* =========================================================
+       Renderer, scene, kamera, post-processing
+       ========================================================= */
+    const canvas = $("#webgl");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Q.dpr);
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+
+    // Background gradien ungu-navy
+    const bgTex = (() => {
+      const c = document.createElement("canvas");
+      c.width = 2; c.height = 512;
+      const g = c.getContext("2d");
+      const grd = g.createLinearGradient(0, 0, 0, 512);
+      grd.addColorStop(0, "#06081a");
+      grd.addColorStop(0.55, "#1a1140");
+      grd.addColorStop(1, "#2c1749");
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 2, 512);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    scene.background = bgTex;
+
+    // Environment map khusus material emas, supaya metal tidak tampak gelap
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+
+    const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
+
+    // Bloom: threshold 1.0 -> hanya warna HDR (api, partikel) yang glow
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), IS_MOBILE ? 0.9 : 1.1, 0.55, 1.0);
+    composer.addPass(bloom);
+    composer.addPass(new OutputPass());
+
+    /* =========================================================
+       Lighting: ambient lembut + point light lilin + rim pink
+       ========================================================= */
+    const ambient = new THREE.AmbientLight(0xffe9f2, 0.55);
+    const key = new THREE.DirectionalLight(0xfff0e6, 1.1);
+    key.position.set(4, 8, 6);
+    const rim = new THREE.DirectionalLight(0xff7eb6, 2.0);
+    rim.position.set(-5, 4, -6);
+    const rim2 = new THREE.DirectionalLight(0xb79cff, 1.4);
+    rim2.position.set(6, 2, -5);
+    scene.add(ambient, key, rim, rim2);
+
+    /* =========================================================
+       Kue ulang tahun 3D
+       ========================================================= */
+    const cake = new THREE.Group();
+    scene.add(cake);
+    const candles = [];
+    let cakeTopY = 0;
+    const candleLight = new THREE.PointLight(0xffa64d, 0, 14, 2);
+
+    const cakeTextures = []; // tekstur lilin, di-dispose saat halaman ditutup
+    // Wadah lilin angka: diputar berlawanan arah kue supaya angka selalu menghadap kamera
+    const candleHolder = new THREE.Group();
+
+    (function buildCake() {
+      const d = new THREE.Object3D();
+      const R = 2.1;     // radius kue
+      const H = 1.9;     // tinggi kue
+      const BASE = 0.12; // tebal papan
+      const top = BASE + H;
+      const cream = new THREE.MeshStandardMaterial({ color: 0xfdf6ea, roughness: 0.85 });
+      const C = (hex) => new THREE.Color(hex);
+
+      // Papan bergerigi: tutup putih, sisi karton cokelat (ExtrudeGeometry: grup 0 = tutup, 1 = sisi)
+      const board = new THREE.Shape();
+      const SEG = 440;
+      for (let i = 0; i <= SEG; i++) {
+        const a = (i / SEG) * Math.PI * 2;
+        const r = 2.62 + 0.09 * Math.abs(Math.cos(22 * a));
+        if (i) board.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        else board.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      const boardGeo = new THREE.ExtrudeGeometry(board, { depth: BASE, bevelEnabled: false, curveSegments: 1 });
+      boardGeo.rotateX(-Math.PI / 2);
+      cake.add(new THREE.Mesh(boardGeo, [
+        new THREE.MeshStandardMaterial({ color: 0xf4f1ec, roughness: 0.6 }),
+        new THREE.MeshStandardMaterial({ color: 0x7a5236, roughness: 0.9 }),
+      ]));
+
+      // Badan kue + bibir krim di tepi atas
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 96), cream);
+      body.position.y = BASE + H / 2;
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(R - 0.03, 0.07, 12, 96), cream);
+      lip.rotation.x = Math.PI / 2;
+      lip.position.y = top - 0.02;
+      cake.add(body, lip);
+
+      // Sprinkle pelangi di dasar kue (instanced)
+      const rainbow = [0xff4d6d, 0xffa62b, 0xffe14d, 0x5ed16a, 0x3fa9f5, 0x9b5de5, 0xffffff, 0xff7ab8].map(C);
+      const sprGeo = new THREE.CapsuleGeometry(0.018, 0.06, 2, 5);
+      const sprMat = new THREE.MeshStandardMaterial({ roughness: 0.5 });
+      const nBand = IS_MOBILE ? 550 : 1200;
+      const band = new THREE.InstancedMesh(sprGeo, sprMat, nBand);
+      for (let i = 0; i < nBand; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const y = BASE + Math.pow(Math.random(), 1.6) * 0.4;
+        const r = R + rand(0, 0.05) + (y < BASE + 0.1 ? 0.04 : 0);
+        d.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+        d.rotation.set(rand(0, Math.PI), rand(0, Math.PI), rand(0, Math.PI));
+        d.updateMatrix();
+        band.setMatrixAt(i, d.matrix);
+        band.setColorAt(i, rainbow[i % rainbow.length]);
+      }
+      cake.add(band);
+
+      // Bintang & titik gula di sisi kue, menghadap ke luar
+      const star = new THREE.Shape();
+      for (let k = 0; k < 10; k++) {
+        const r = k % 2 ? 0.06 : 0.14, a = (k / 10) * Math.PI * 2 + Math.PI / 2;
+        if (k) star.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        else star.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      const starGeo = new THREE.ExtrudeGeometry(star, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 2 });
+      const dotGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.03, 20).rotateX(Math.PI / 2);
+      const candy = [0xb48cff, 0xffd23f, 0x3fa9f5, 0xff8a3d, 0x6fd36b, 0xff6fae].map(C);
+      const decoMat = new THREE.MeshStandardMaterial({ roughness: 0.4 });
+      const placeDeco = (geo, n, seed) => {
+        const m = new THREE.InstancedMesh(geo, decoMat, n);
+        for (let i = 0; i < n; i++) {
+          const a = (i + seed) * 2.39996 + rand(-0.1, 0.1); // sudut emas: sebaran rata
+          const y = BASE + 0.55 + ((i + 0.5) / n) * 1.1 + rand(-0.06, 0.06);
+          d.position.set(Math.cos(a) * (R + 0.005), y, Math.sin(a) * (R + 0.005));
+          d.rotation.set(0, 0, 0);
+          d.lookAt(Math.cos(a) * (R + 5), y, Math.sin(a) * (R + 5));
+          d.rotateZ(Math.random() * Math.PI);
+          d.updateMatrix();
+          m.setMatrixAt(i, d.matrix);
+          m.setColorAt(i, candy[(i + seed) % candy.length]);
+        }
+        cake.add(m);
+      };
+      placeDeco(starGeo, 26, 0);
+      placeDeco(dotGeo, 10, 40);
+
+      // Rosette krim berulir di tepi atas (LatheGeometry + alur spiral)
+      const prof = new THREE.SplineCurve([
+        new THREE.Vector2(0.001, 0), new THREE.Vector2(0.2, 0.01), new THREE.Vector2(0.24, 0.07),
+        new THREE.Vector2(0.23, 0.13), new THREE.Vector2(0.18, 0.2), new THREE.Vector2(0.11, 0.26),
+        new THREE.Vector2(0.05, 0.3), new THREE.Vector2(0.001, 0.33),
+      ]).getPoints(28);
+      const rosGeo = new THREE.LatheGeometry(prof, 56);
+      const p = rosGeo.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const f = 1 + 0.13 * Math.cos(8 * Math.atan2(z, x) + y * 22);
+        p.setX(i, x * f);
+        p.setZ(i, z * f);
+      }
+      rosGeo.computeVertexNormals();
+      const nRos = 16;
+      const roses = new THREE.InstancedMesh(rosGeo, cream, nRos);
+      const cherries = new THREE.InstancedMesh(
+        new THREE.SphereGeometry(0.075, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0xd7192f, roughness: 0.25 }),
+        nRos
+      );
+      for (let i = 0; i < nRos; i++) {
+        const a = (i / nRos) * Math.PI * 2;
+        d.position.set(Math.cos(a) * (R - 0.22), top - 0.02, Math.sin(a) * (R - 0.22));
+        d.rotation.set(0, Math.random() * Math.PI * 2, 0);
+        const sc = rand(1.05, 1.2);
+        d.scale.set(sc, sc * 0.9, sc);
+        d.updateMatrix();
+        roses.setMatrixAt(i, d.matrix);
+        const b = a + Math.PI / nRos;
+        d.position.set(Math.cos(b) * (R - 0.48), top + 0.07, Math.sin(b) * (R - 0.48));
+        d.scale.setScalar(1);
+        d.updateMatrix();
+        cherries.setMatrixAt(i, d.matrix);
+      }
+      cake.add(roses, cherries);
+
+      // Sprinkle di permukaan atas
+      const nTop = 160;
+      const tops = new THREE.InstancedMesh(sprGeo, sprMat, nTop);
+      for (let i = 0; i < nTop; i++) {
+        const r = Math.sqrt(Math.random()) * 1.55, a = Math.random() * Math.PI * 2;
+        d.position.set(Math.cos(a) * r, top + 0.02, Math.sin(a) * r);
+        d.rotation.set(Math.PI / 2, 0, Math.random() * Math.PI);
+        d.updateMatrix();
+        tops.setMatrixAt(i, d.matrix);
+        tops.setColorAt(i, rainbow[i % rainbow.length]);
+      }
+      cake.add(tops);
+      cakeTopY = top;
+
+      // Lilin spiral warna-warni (CanvasTexture garis miring yang bisa diulang)
+      const stripeTex = (hex) => {
+        const c = document.createElement("canvas");
+        c.width = c.height = 64;
+        const g = c.getContext("2d");
+        g.fillStyle = "#fffaf2";
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = hex;
+        const step = 64 / 3;
+        for (let k = -4; k <= 4; k++) {
+          const x = k * step;
+          g.beginPath();
+          g.moveTo(x, 0); g.lineTo(x + step / 2, 0); g.lineTo(x + step / 2 + 64, 64); g.lineTo(x + 64, 64);
+          g.fill();
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(1, 2.4);
+        cakeTextures.push(t);
+        return t;
+      };
+      const stripeMats = {};
+      for (const [k, hex] of Object.entries({ blue: "#2b9be0", pink: "#e8418a", yellow: "#f2c12e", green: "#6cc04a" }))
+        stripeMats[k] = new THREE.MeshStandardMaterial({ map: stripeTex(hex), roughness: 0.4 });
+
+      const flameGeo = new THREE.SphereGeometry(0.075, 16, 12);
+      flameGeo.scale(1, 2.3, 1).translate(0, 0.1, 0);
+      const coreGeo = new THREE.SphereGeometry(0.04, 12, 8);
+      coreGeo.scale(1, 2, 1).translate(0, 0.07, 0);
+      const flameMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.5, 0.15).multiplyScalar(5) });
+      const coreMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.9, 0.6).multiplyScalar(8) });
+      const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false });
+      const wickMat = new THREE.MeshStandardMaterial({ color: 0x2a1a1a });
+
+      // Sumbu + api di ujung atas lilin
+      const addFlame = (g, tipY) => {
+        const wick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.1, 6), wickMat);
+        wick.position.y = tipY + 0.05;
+        const flame = new THREE.Group(); // scale-nya di-tween GSAP saat ditiup
+        flame.position.y = tipY + 0.08;
+        const outer = new THREE.Mesh(flameGeo, flameMat);
+        flame.add(outer, new THREE.Mesh(coreGeo, coreMat));
+        g.add(wick, flame);
+        return { flame, outer, lit: true, phase: Math.random() * 10 };
+      };
+      // Area klik lebih besar dari lilin, supaya mudah di-tap
+      candleHolder.position.set(0, top, 0.15);
+      cake.add(candleHolder);
+      const addHit = (g, c, w, h) => {
+        const hit = new THREE.Mesh(new THREE.BoxGeometry(w, h + 0.6, 0.6), hitMat);
+        hit.position.y = (h + 0.6) / 2;
+        g.add(hit);
+        c.hit = hit;
+        hit.userData.candle = c;
+        candles.push(c);
+      };
+
+      // Lilin angka dari CONFIG.candles (mis. "23"), dibuat dengan TextGeometry
+      const numMats = [0xff7ab8, 0x58b4f0, 0xffc94d, 0xa88bf5].map(
+        (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 })
+      );
+      const buildNumbers = (font) => {
+        const gap = 0.14;
+        const parts = String(CONFIG.candles).split("").map((ch, i) => {
+          const geo = new TextGeometry(ch, {
+            font, size: 1.05, depth: 0.28, curveSegments: 10,
+            bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 3,
+          });
+          geo.computeBoundingBox();
+          const bb = geo.boundingBox;
+          // pusatkan di X/Z, alas di y = 0
+          geo.translate(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+          return { geo, w: bb.max.x - bb.min.x, h: bb.max.y - bb.min.y, mat: numMats[i % numMats.length] };
+        });
+        let x = -(parts.reduce((t, p) => t + p.w, 0) + gap * (parts.length - 1)) / 2;
+        for (const p of parts) {
+          const g = new THREE.Group();
+          g.position.set(x + p.w / 2, 0, 0);
+          g.add(new THREE.Mesh(p.geo, p.mat));
+          addHit(g, addFlame(g, p.h), p.w + 0.2, p.h);
+          candleHolder.add(g);
+          x += p.w + gap;
+        }
+      };
+      // Cadangan bila font gagal dimuat: lilin spiral biasa, satu per digit
+      const buildFallback = () => {
+        const cols = ["pink", "blue", "yellow", "green"];
+        const n = String(CONFIG.candles).length;
+        for (let i = 0; i < n; i++) {
+          const g = new THREE.Group();
+          g.position.set((i - (n - 1) / 2) * 0.6, 0, 0);
+          const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.2, 20), stripeMats[cols[i % cols.length]]);
+          stick.position.y = 0.6;
+          g.add(stick);
+          addHit(g, addFlame(g, 1.2), 0.4, 1.2);
+          candleHolder.add(g);
+        }
+      };
+      new FontLoader()
+        .loadAsync("https://cdn.jsdelivr.net/npm/three@0.180.0/examples/fonts/helvetiker_bold.typeface.json")
+        .then(buildNumbers)
+        .catch(buildFallback);
+      candleLight.position.set(0, top + 1.6, 0);
+      cake.add(candleLight);
+    })();
+
+    /* =========================================================
+       Bintang / glitter (Points + shader twinkle)
+       ========================================================= */
+    const STAR_VS = /* glsl */ `
+      uniform float uTime; uniform float uPR;
+      attribute float aSize; attribute float aPhase; attribute vec3 aColor;
+      varying vec3 vColor; varying float vA;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        vA = 0.55 + 0.45 * sin(uTime * (1.0 + aPhase) + aPhase * 6.2831);
+        vColor = aColor;
+        gl_PointSize = aSize * uPR * (300.0 / max(-mv.z, 0.1));
+      }`;
+    const POINT_FS = /* glsl */ `
+      varying vec3 vColor; varying float vA;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        if (d > 0.5) discard;
+        float a = (1.0 - smoothstep(0.05, 0.5, d)) * vA;
+        gl_FragColor = vec4(vColor, a);
+      }`;
+
+    const stars = (() => {
+      const n = Q.stars;
+      const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      const size = new Float32Array(n), phase = new Float32Array(n);
+      const pal = [[1, 1, 1], [1, 0.85, 0.55], [1, 0.7, 0.85], [0.8, 0.7, 1]];
+      for (let i = 0; i < n; i++) {
+        if (i < n * 0.25) {
+          // glitter di sekitar kue
+          const r = rand(3, 9), a = Math.random() * Math.PI * 2;
+          pos.set([Math.cos(a) * r, rand(-1, 8), Math.sin(a) * r], i * 3);
+          size[i] = rand(0.05, 0.12);
+        } else {
+          // bintang jauh
+          pos.set([rand(-45, 45), rand(-15, 35), rand(-60, -10)], i * 3);
+          size[i] = rand(0.12, 0.32);
+        }
+        const c = pal[i % pal.length], k = rand(1.2, 2.8);
+        col.set([c[0] * k, c[1] * k, c[2] * k], i * 3);
+        phase[i] = Math.random();
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute("aColor", new THREE.BufferAttribute(col, 3));
+      geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+      geo.setAttribute("aPhase", new THREE.BufferAttribute(phase, 1));
+      const mat = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uPR: { value: Q.dpr } },
+        vertexShader: STAR_VS,
+        fragmentShader: POINT_FS,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      const pts = new THREE.Points(geo, mat);
+      scene.add(pts);
+      return pts;
+    })();
+
+    /* =========================================================
+       Particle pool: asap lilin & kembang api
+       ========================================================= */
+    const POOL_VS = /* glsl */ `
+      uniform float uPR;
+      attribute float aSize; attribute float aAlpha; attribute vec3 aColor;
+      varying vec3 vColor; varying float vA;
+      void main() {
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        vA = aAlpha; vColor = aColor;
+        gl_PointSize = aSize * uPR * (300.0 / max(-mv.z, 0.1));
+      }`;
+
+    class ParticlePool {
+      constructor(max, blending, alphaScale = 1) {
+        this.max = max; this.cursor = 0; this.awake = false; this.alphaScale = alphaScale;
+        this.pos = new Float32Array(max * 3); this.col = new Float32Array(max * 3);
+        this.size = new Float32Array(max); this.alpha = new Float32Array(max);
+        this.vel = new Float32Array(max * 3); this.life = new Float32Array(max);
+        this.maxLife = new Float32Array(max).fill(1); this.base = new Float32Array(max);
+        this.grav = new Float32Array(max); this.drag = new Float32Array(max); this.grow = new Float32Array(max);
+        const geo = new THREE.BufferGeometry();
+        const mk = (arr, n) => new THREE.BufferAttribute(arr, n).setUsage(THREE.DynamicDrawUsage);
+        this.aPos = mk(this.pos, 3); this.aCol = mk(this.col, 3);
+        this.aSize = mk(this.size, 1); this.aAlpha = mk(this.alpha, 1);
+        geo.setAttribute("position", this.aPos);
+        geo.setAttribute("aColor", this.aCol);
+        geo.setAttribute("aSize", this.aSize);
+        geo.setAttribute("aAlpha", this.aAlpha);
+        this.points = new THREE.Points(geo, new THREE.ShaderMaterial({
+          uniforms: { uPR: { value: Q.dpr } },
+          vertexShader: POOL_VS,
+          fragmentShader: POINT_FS,
+          transparent: true,
+          depthWrite: false,
+          blending,
+        }));
+        this.points.frustumCulled = false;
+        this.points.visible = false;
+        scene.add(this.points);
+      }
+      spawn(x, y, z, vx, vy, vz, r, g, b, size, life, gravity = 0, drag = 0.98, grow = 0) {
+        const i = this.cursor, k = i * 3;
+        this.cursor = (i + 1) % this.max;
+        this.pos[k] = x; this.pos[k + 1] = y; this.pos[k + 2] = z;
+        this.vel[k] = vx; this.vel[k + 1] = vy; this.vel[k + 2] = vz;
+        this.col[k] = r; this.col[k + 1] = g; this.col[k + 2] = b;
+        this.base[i] = size; this.size[i] = size;
+        this.life[i] = life; this.maxLife[i] = life;
+        this.grav[i] = gravity; this.drag[i] = drag; this.grow[i] = grow;
+        this.aCol.needsUpdate = true;
+        this.awake = true;
+        this.points.visible = true;
+      }
+      update(dt) {
+        if (!this.awake) return; // tidur saat tak ada partikel hidup
+        let alive = 0;
+        const f = dt * 60;
+        for (let i = 0; i < this.max; i++) {
+          if (this.life[i] <= 0) continue;
+          this.life[i] -= dt;
+          if (this.life[i] <= 0) { this.alpha[i] = 0; continue; }
+          const k = i * 3, dr = Math.pow(this.drag[i], f);
+          this.vel[k] *= dr;
+          this.vel[k + 1] = this.vel[k + 1] * dr - this.grav[i] * dt;
+          this.vel[k + 2] *= dr;
+          this.pos[k] += this.vel[k] * dt;
+          this.pos[k + 1] += this.vel[k + 1] * dt;
+          this.pos[k + 2] += this.vel[k + 2] * dt;
+          const t = this.life[i] / this.maxLife[i];
+          this.alpha[i] = t * this.alphaScale;
+          this.size[i] = this.base[i] * (1 + this.grow[i] * (1 - t));
+          alive++;
+        }
+        this.aPos.needsUpdate = this.aSize.needsUpdate = this.aAlpha.needsUpdate = true;
+        if (!alive) { this.awake = false; this.points.visible = false; }
+      }
+    }
+    const sparks = new ParticlePool(Q.sparks, THREE.AdditiveBlending, 1);
+    const smoke = new ParticlePool(450, THREE.NormalBlending, 0.45);
+
+    /* =========================================================
+       Confetti 3D (InstancedMesh)
+       ========================================================= */
+    const conf = (() => {
+      const n = Q.confetti;
+      const mesh = new THREE.InstancedMesh(
+        new THREE.PlaneGeometry(0.14, 0.07),
+        new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.5, metalness: 0.3 }),
+        n
+      );
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      mesh.frustumCulled = false;
+      const pal = [0xf7a8c8, 0xffcfa8, 0xcdb8f6, 0xf6dca0, 0xffffff, 0x9fd8ff].map((c) => new THREE.Color(c));
+      for (let i = 0; i < n; i++) mesh.setColorAt(i, pal[i % pal.length]);
+      mesh.visible = false;
+      scene.add(mesh);
+      return {
+        mesh, n, active: false,
+        pos: new Float32Array(n * 3), vel: new Float32Array(n * 3),
+        rot: new Float32Array(n * 3), spin: new Float32Array(n * 3), life: new Float32Array(n),
+      };
+    })();
+    const dummy = new THREE.Object3D();
+
+    function burstConfetti(o) {
+      for (let i = 0; i < conf.n; i++) {
+        const k = i * 3, a = Math.random() * Math.PI * 2, sp = rand(1.5, 5);
+        conf.pos.set([o.x + rand(-0.3, 0.3), o.y, o.z + rand(-0.3, 0.3)], k);
+        conf.vel.set([Math.cos(a) * sp, rand(4, 9), Math.sin(a) * sp], k);
+        conf.rot.set([rand(0, 6), rand(0, 6), rand(0, 6)], k);
+        conf.spin.set([rand(-8, 8), rand(-8, 8), rand(-8, 8)], k);
+        conf.life[i] = rand(3.5, 6);
+      }
+      conf.active = true;
+      conf.mesh.visible = true;
+    }
+
+    function updateConfetti(dt, t) {
+      if (!conf.active) return;
+      let alive = 0;
+      const dr = Math.pow(0.985, dt * 60);
+      for (let i = 0; i < conf.n; i++) {
+        const k = i * 3;
+        if (conf.life[i] > 0) {
+          conf.life[i] -= dt;
+          conf.vel[k] *= dr; conf.vel[k + 2] *= dr;
+          conf.vel[k + 1] = Math.max(conf.vel[k + 1] - 6 * dt, -1.8); // jatuh melayang
+          conf.pos[k] += (conf.vel[k] + Math.sin(t * 3 + i) * 0.4) * dt;
+          conf.pos[k + 1] += conf.vel[k + 1] * dt;
+          conf.pos[k + 2] += conf.vel[k + 2] * dt;
+          for (let j = 0; j < 3; j++) conf.rot[k + j] += conf.spin[k + j] * dt;
+          dummy.position.set(conf.pos[k], conf.pos[k + 1], conf.pos[k + 2]);
+          dummy.rotation.set(conf.rot[k], conf.rot[k + 1], conf.rot[k + 2]);
+          dummy.scale.setScalar(Math.min(1, conf.life[i] * 2));
+          alive++;
+        } else dummy.scale.setScalar(0);
+        dummy.updateMatrix();
+        conf.mesh.setMatrixAt(i, dummy.matrix);
+      }
+      conf.mesh.instanceMatrix.needsUpdate = true;
+      if (!alive) { conf.active = false; conf.mesh.visible = false; }
+    }
+
+    /* =========================================================
+       Balon 3D mengambang
+       ========================================================= */
+    const balloons = [];
+    (function buildBalloons() {
+      const geo = new THREE.SphereGeometry(0.5, 32, 24);
+      geo.scale(1, 1.18, 1);
+      const knotGeo = new THREE.ConeGeometry(0.07, 0.14, 12);
+      const strGeo = new THREE.BufferGeometry().setFromPoints(
+        Array.from({ length: 12 }, (_, i) => new THREE.Vector3(Math.sin(i * 0.9) * 0.06, -0.62 - i * 0.2, 0))
+      );
+      const strMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35 });
+      const mats = [0xf7a8c8, 0xffc9a8, 0xc8b0f5, 0xf3d08a, 0xff8fb0].map(
+        (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.4, metalness: 0.1 })
+      );
+      for (let i = 0; i < Q.balloons; i++) {
+        const g = new THREE.Group();
+        const m = mats[i % mats.length];
+        const knot = new THREE.Mesh(knotGeo, m);
+        knot.position.y = -0.6;
+        knot.rotation.x = Math.PI;
+        g.add(new THREE.Mesh(geo, m), knot, new THREE.Line(strGeo, strMat));
+        const side = i % 2 ? 1 : -1;
+        g.userData = {
+          baseX: side * rand(3.2, 9), z: rand(-8, -1.5),
+          speed: rand(0.35, 0.75), phase: Math.random() * 10, amp: rand(0.2, 0.6),
+        };
+        g.position.set(g.userData.baseX, rand(-6, 12), g.userData.z);
+        g.scale.setScalar(rand(0.8, 1.25));
+        scene.add(g);
+        balloons.push(g);
+      }
+    })();
+
+    /* =========================================================
+       State yang di-tween GSAP (scroll + intro)
+       ========================================================= */
+    // Keyframe kamera/kue per section (dihubungkan ke ScrollTrigger)
+    const K = {
+      hero:    { y: 3.2, z: 10,  lookY: 3.6, cakeRot: 0,             cakeY: 0,    light: 1 },
+      candle:  { y: 4.4, z: 7.2, lookY: 2.6, cakeRot: Math.PI * 0.5, cakeY: 0,    light: 1.15 },
+      gallery: { y: 5.5, z: 12,  lookY: 6.8, cakeRot: Math.PI * 1.2, cakeY: -3.5, light: 0.45 },
+      letter:  { y: 6.0, z: 13,  lookY: 7.6, cakeRot: Math.PI * 1.8, cakeY: -4.5,  light: 0.35 },
+      finale:  { y: 3.0, z: 13,  lookY: 5.2, cakeRot: Math.PI * 2.5, cakeY: -0.8,  light: 1 },
+    };
+    const S = { ...K.hero };                 // state aktif (scroll)
+    const intro = { z: 14, y: 3, light: 0 }; // offset pembuka
+    const mouse = { x: 0, y: 0, tx: 0, ty: 0, enabled: !REDUCED && !IS_MOBILE };
+    let opened = false;
+
+    /* =========================================================
+       Tiup lilin: raycasting + asap + confetti
+       ========================================================= */
+    const raycaster = new THREE.Raycaster();
+    const ndc = new THREE.Vector2();
+    const tmpV = new THREE.Vector3();
+
+    function pickCandle(e) {
+      ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const hit = raycaster.intersectObjects(candles.map((c) => c.hit), false)[0];
+      return hit ? hit.object.userData.candle : null;
+    }
+
+    function emitSmoke(c) {
+      const p = { t: 0 };
+      gsap.to(p, {
+        t: 1, duration: 1.2,
+        onUpdate: () => {
+          c.flame.getWorldPosition(tmpV);
+          for (let j = 0; j < 2; j++)
+            smoke.spawn(tmpV.x + rand(-0.03, 0.03), tmpV.y + 0.1, tmpV.z + rand(-0.03, 0.03),
+              rand(-0.12, 0.12), rand(0.5, 0.9), rand(-0.12, 0.12),
+              0.75, 0.72, 0.8, 0.22, rand(1.6, 2.6), -0.15, 0.99, 3);
+        },
+      });
+    }
+
+    function blowCandle(c) {
+      if (!c.lit) return;
+      c.lit = false;
+      gsap.to(c.flame.scale, { x: 0, y: 0, z: 0, duration: 0.45, ease: "back.in(2)" });
+      gsap.delayedCall(0.25, emitSmoke, [c]);
+      if (candles.length && candles.every((x) => !x.lit)) gsap.delayedCall(0.7, celebrate);
+    }
+
+    function celebrate() {
+      cake.localToWorld(tmpV.set(0, cakeTopY + 0.8, 0));
+      burstConfetti(tmpV);
+      // percikan emas
+      for (let i = 0; i < Q.burst; i++) {
+        const a = Math.random() * Math.PI * 2, u = rand(-1, 1), sp = rand(2, 4.5), r = Math.sqrt(1 - u * u);
+        sparks.spawn(tmpV.x, tmpV.y, tmpV.z, Math.cos(a) * r * sp, u * sp + 2, Math.sin(a) * r * sp,
+          3, 2.2, 1.2, 0.16, rand(0.8, 1.6), 2.5, 0.96);
+      }
+      gsap.fromTo(bloom, { strength: bloom.strength }, { strength: 2.2, duration: 0.35, yoyo: true, repeat: 1, ease: "power2.out" });
+      wishTl.play(0);
+    }
+
+    window.addEventListener("pointerdown", (e) => {
+      if (!opened || e.target.closest("button, .card, .paper")) return;
+      const c = pickCandle(e);
+      if (c) blowCandle(c);
+    });
+    window.addEventListener("pointermove", (e) => {
+      mouse.tx = (e.clientX / innerWidth) * 2 - 1;
+      mouse.ty = -((e.clientY / innerHeight) * 2 - 1);
+      if (opened && !IS_MOBILE) {
+        const c = pickCandle(e);
+        document.body.style.cursor = c && c.lit ? "pointer" : "";
+      }
+    });
+
+    /* =========================================================
+       Kembang api (section penutup)
+       ========================================================= */
+    const FW_COLORS = [[1, 0.45, 0.7], [1, 0.75, 0.35], [0.75, 0.55, 1], [1, 0.9, 0.6], [0.5, 0.85, 1]];
+    let fwActive = false, fwCall = null;
+
+    function fwBurst(x, y, z) {
+      const c = FW_COLORS[(Math.random() * FW_COLORS.length) | 0];
+      for (let i = 0; i < Q.burst; i++) {
+        const a = Math.random() * Math.PI * 2, u = rand(-1, 1), r = Math.sqrt(1 - u * u), sp = rand(3.2, 4.6);
+        const k = rand(2.2, 3.6);
+        sparks.spawn(x, y, z, Math.cos(a) * r * sp, u * sp, Math.sin(a) * r * sp,
+          c[0] * k, c[1] * k, c[2] * k, 0.22, rand(1.3, 2.1), 2.2, 0.965);
+      }
+    }
+    function launchFirework() {
+      const x = rand(-7, 7), z = rand(-6, -1), yEnd = rand(5, 9.5), p = { y: -1 };
+      gsap.to(p, {
+        y: yEnd, duration: rand(0.9, 1.3), ease: "power2.out",
+        onUpdate: () => sparks.spawn(x + rand(-0.04, 0.04), p.y, z, rand(-0.2, 0.2), -0.6, rand(-0.2, 0.2), 2.5, 1.8, 1, 0.14, 0.5),
+        onComplete: () => fwBurst(x, yEnd, z),
+      });
+    }
+    function fwLoop() {
+      if (!fwActive) return;
+      launchFirework();
+      if (!REDUCED && Math.random() < 0.5) gsap.delayedCall(0.25, launchFirework);
+      fwCall = gsap.delayedCall(REDUCED ? rand(2, 3) : rand(0.7, 1.4), fwLoop);
+    }
+    const startFW = () => { if (!fwActive) { fwActive = true; fwLoop(); } };
+    const stopFW = () => { fwActive = false; fwCall && fwCall.kill(); };
+
+    /* =========================================================
+       Render loop
+       ========================================================= */
+    let last = performance.now(), elapsed = 0;
+    const look = new THREE.Vector3();
+
+    renderer.setAnimationLoop(() => {
+      const now = performance.now();
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      elapsed += dt;
+
+      // Kamera: state scroll + offset intro + parallax mouse
+      const k = Math.min(1, dt * 3);
+      mouse.x += ((mouse.enabled ? mouse.tx : 0) - mouse.x) * k;
+      mouse.y += ((mouse.enabled ? mouse.ty : 0) - mouse.y) * k;
+      const portrait = camera.aspect < 1 ? 1 + (1 - camera.aspect) * 1.3 : 1;
+      const short = camera.aspect > 1 && innerHeight < 500; // HP landscape: kue lebih kecil & lebih bawah
+      camera.position.set(mouse.x * 1.4, S.y + intro.y + mouse.y * 0.7, (S.z + intro.z) * portrait * (short ? 1.2 : 1));
+      camera.lookAt(look.set(mouse.x * 0.3, S.lookY + (short ? 1.3 : 0), 0));
+
+      // Kue: rotasi idle + rotasi dari scroll
+      cake.rotation.y = elapsed * 0.15 * MOTION + S.cakeRot;
+      cake.position.y = S.cakeY;
+      candleHolder.rotation.y = -cake.rotation.y; // angka lilin tetap menghadap kamera
+      cake.visible = cake.scale.x > 0.01;
+
+      // Api lilin berkedip + cahaya hangat
+      let lit = 0;
+      for (const c of candles) {
+        const f = 1 + Math.sin(elapsed * 18 + c.phase) * 0.06 + Math.sin(elapsed * 7.3 + c.phase * 2) * 0.05;
+        c.outer.scale.set(1, f, 1);
+        c.outer.position.x = Math.sin(elapsed * 5 + c.phase) * 0.008;
+        lit += c.flame.scale.y;
+      }
+      const L = S.light * intro.light;
+      candleLight.intensity = (lit / (candles.length || 1)) * 12 * L * (0.92 + Math.sin(elapsed * 13) * 0.08);
+      key.intensity = 1.1 * L;
+      rim.intensity = 2.0 * L;
+      ambient.intensity = 0.25 + 0.3 * L;
+
+      // Balon naik dengan gerak sinus
+      for (const b of balloons) {
+        const u = b.userData;
+        b.position.y += u.speed * dt * MOTION;
+        if (b.position.y > 14) b.position.y = -7;
+        b.position.x = u.baseX + Math.sin(elapsed * 0.6 + u.phase) * u.amp;
+        b.rotation.z = Math.sin(elapsed * 0.8 + u.phase) * 0.12;
+      }
+
+      stars.material.uniforms.uTime.value = elapsed;
+      stars.rotation.y = elapsed * 0.01 * MOTION;
+      sparks.update(dt);
+      smoke.update(dt);
+      updateConfetti(dt, elapsed);
+
+      composer.render();
+    });
+
+    /* =========================================================
+       Resize + dispose
+       ========================================================= */
+    window.addEventListener("resize", () => {
+      const w = innerWidth, h = innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+    });
+
+    function disposeAll() {
+      renderer.setAnimationLoop(null);
+      stopFW();
+      scene.traverse((o) => {
+        o.geometry && o.geometry.dispose();
+        const m = o.material;
+        (Array.isArray(m) ? m : [m]).forEach((x) => x && x.dispose());
+      });
+      bgTex.dispose();
+      cakeTextures.forEach((t) => t.dispose());
+      envTex.dispose();
+      composer.dispose();
+      renderer.dispose();
+    }
+    window.addEventListener("pagehide", (e) => { if (!e.persisted) disposeAll(); });
+
+    /* =========================================================
+       GSAP: gate, intro, wish, scroll
+       ========================================================= */
+    // Tombol kejutan berdenyut (yoyo)
+    const gatePulse = gsap.timeline({ repeat: -1 })
+      .to("#openBtn", { scale: 1.07, duration: 0.9, yoyo: true, repeat: 1, ease: "sine.inOut" }, 0)
+      .fromTo(".pulse", { scale: 1, opacity: 0.9 }, { scale: 1.5, opacity: 0, duration: 1.8, ease: "power1.out" }, 0);
+
+    // Tunggu font supaya SplitText memecah huruf dengan benar
+    await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]);
+    const titleSplit = SplitText.create("#title", { type: "words,chars" });
+    const wishSplit = SplitText.create("#wish", { type: "words,chars" });
+    const finaleSplit = SplitText.create("#finaleText", { type: "words" });
+
+    // Timeline pembuka (hero)
+    const introTl = gsap.timeline({ paused: true })
+      .to(intro, { z: 0, y: 0, duration: 2.6, ease: "power3.out" }, 0)
+      .to(intro, { light: 1, duration: 1.8, ease: "power1.inOut" }, 0)
+      .fromTo(cake.scale, { x: 0.001, y: 0.001, z: 0.001 }, { x: 1, y: 1, z: 1, duration: 1.6, ease: "back.out(1.6)" }, 0.2)
+      .set("#title", { autoAlpha: 1 }, 0.6)
+      .from(titleSplit.chars, {
+        y: 60, opacity: 0, rotationX: -90, scale: 0.6, transformPerspective: 600,
+        stagger: 0.035, duration: 0.8, ease: "back.out(1.8)",
+      }, 0.6)
+      .from("#ageBadge", { opacity: 0, y: 15, duration: 0.6 }, "-=0.4")
+      .from("#scrollHint", { opacity: 0, y: -10, duration: 0.6 }, ">")
+      .to("#muteBtn", { autoAlpha: 1, duration: 0.5 }, 1);
+    if (REDUCED) introTl.timeScale(2.5);
+
+    gsap.to("#scrollHint", { y: 8, duration: 1, repeat: -1, yoyo: true, ease: "sine.inOut" });
+    gsap.to("#candleInstr", { scale: 1.05, duration: 1.1, repeat: -1, yoyo: true, ease: "sine.inOut" });
+
+    // "Make a wish" setelah semua lilin padam
+    const wishTl = gsap.timeline({ paused: true })
+      .to("#candleInstr", { opacity: 0, y: -20, duration: 0.4 })
+      .set("#wish", { opacity: 1 })
+      .from(wishSplit.chars, {
+        opacity: 0, y: 40, scale: 0.4, rotation: () => rand(-30, 30),
+        stagger: 0.05, duration: 0.7, ease: "back.out(2)",
+      });
+
+    // Surat selalu di tengah (xPercent/yPercent dipegang GSAP)
+    gsap.set("#paper", { xPercent: -50, yPercent: -50 });
+    gsap.set("#envFlap", { transformOrigin: "50% 0%", transformPerspective: 900 });
+
+    /* ---------- Animasi scroll (responsif + reduced motion) ---------- */
+    const mm = gsap.matchMedia();
+    mm.add(
+      {
+        isDesktop: "(min-width: 768px)",
+        isMobile: "(max-width: 767px)",
+        reduce: "(prefers-reduced-motion: reduce)",
+      },
+      (ctx) => {
+        const { isDesktop, reduce } = ctx.conditions;
+        const cards = gsap.utils.toArray(".card");
+
+        if (reduce) {
+          // Tanpa pin/scrub: konten langsung tampil
+          gsap.set("#envelope", { autoAlpha: 0 });
+          gsap.set("#photoCard", { rotation: -3 });
+          gsap.set("#paper", { opacity: 1 });
+        } else {
+          // 4. Ucapan + foto: desktop = pin + scrub, mobile = muncul saat terlihat
+          const photoIn = (tl) => tl
+            .from("#galleryTitle", { opacity: 0, y: 40, duration: 0.5 })
+            .fromTo("#photoCard",
+              { opacity: 0, y: 120, scale: 0.7, rotation: -14, rotationY: 30, transformPerspective: 900 },
+              { opacity: 1, y: 0, scale: 1, rotation: -3, rotationY: 0, duration: 1, ease: "power2.out" }, "-=0.2");
+          if (isDesktop) {
+            photoIn(gsap.timeline({
+              scrollTrigger: { trigger: "#gallery", start: "top top", end: "+=120%", pin: true, scrub: 1, anticipatePin: 1 },
+            }));
+          } else {
+            photoIn(gsap.timeline({
+              scrollTrigger: { trigger: "#gallery", start: "top 70%", toggleActions: "play none none reverse" },
+            }));
+          }
+
+          // 5. Amplop: pin + scrub, surat keluar, baris muncul satu per satu
+          const lines = gsap.utils.toArray("#paper .line");
+          gsap.timeline({
+            scrollTrigger: {
+              trigger: "#letter", start: "top top",
+              end: () => "+=" + innerHeight * (2.2 + lines.length * 0.15),
+              pin: true, scrub: 1, anticipatePin: 1, invalidateOnRefresh: true,
+            },
+          })
+            .from("#envelope", { y: 80, opacity: 0, scale: 0.9, duration: 0.6 })
+            .to("#envSeal", { scale: 0, opacity: 0, duration: 0.3 })
+            .to("#envFlap", { rotationX: 180, duration: 0.8, ease: "power1.inOut" })
+            .set("#envFlap", { zIndex: 0 }, "-=0.4")
+            .to("#envPaper", { yPercent: -55, duration: 0.8 })
+            .to("#envelope", { y: () => innerHeight * 0.3, opacity: 0, scale: 0.85, duration: 0.8 })
+            .fromTo("#paper", { opacity: 0, y: 140, scale: 0.6 }, { opacity: 1, y: 0, scale: 1, duration: 0.9 }, "<")
+            .from(lines, { opacity: 0, y: 20, stagger: 0.25, duration: 0.5 });
+
+          // Tilt kartu foto (desktop + mouse)
+          if (isDesktop && !IS_MOBILE) {
+            const offs = cards.map((card) => {
+              const inner = card.querySelector(".card-inner");
+              gsap.set(inner, { transformPerspective: 800 });
+              const rx = gsap.quickTo(inner, "rotationX", { duration: 0.5, ease: "power3" });
+              const ry = gsap.quickTo(inner, "rotationY", { duration: 0.5, ease: "power3" });
+              const move = (e) => {
+                const r = card.getBoundingClientRect();
+                ry(((e.clientX - r.left) / r.width - 0.5) * 20);
+                rx(-((e.clientY - r.top) / r.height - 0.5) * 20);
+              };
+              const leave = () => { rx(0); ry(0); };
+              card.addEventListener("pointermove", move);
+              card.addEventListener("pointerleave", leave);
+              return () => { card.removeEventListener("pointermove", move); card.removeEventListener("pointerleave", leave); };
+            });
+            ctx.add(() => () => offs.forEach((f) => f()));
+          }
+        }
+
+        // 3D ikut scroll: kamera, rotasi kue, intensitas cahaya
+        const seg = (from, to, trigger) =>
+          gsap.fromTo(S, { ...from }, {
+            ...to, ease: "none", immediateRender: false,
+            scrollTrigger: { trigger, start: "top bottom", end: "top top", scrub: reduce ? true : 1 },
+          });
+        seg(K.hero, K.candle, "#candle");
+        seg(K.candle, K.gallery, "#gallery");
+        seg(K.gallery, K.letter, "#letter");
+        seg(K.letter, K.finale, "#finale");
+
+        // 6. Penutup: teks + tombol, kembang api saat terlihat
+        gsap.timeline({ scrollTrigger: { trigger: "#finale", start: "top 65%", toggleActions: "play none none reverse" } })
+          .from(finaleSplit.words, {
+            opacity: 0, y: 40, rotationX: reduce ? 0 : -60, transformPerspective: 600,
+            stagger: 0.08, duration: 0.8, ease: "back.out(1.7)",
+          })
+          .from("#replayBtn", { opacity: 0, scale: 0.6, duration: 0.6, ease: "back.out(2)" }, "-=0.3");
+
+        ScrollTrigger.create({
+          trigger: "#finale", start: "top 60%", end: "bottom top",
+          onToggle: (self) => (self.isActive ? startFW() : stopFW()),
+        });
+
+        mouse.enabled = !reduce && !IS_MOBILE;
+      }
+    );
+
+    /* ---------- Buka kejutan ---------- */
+    $("#openBtn").addEventListener("click", () => {
+      if (opened) return;
+      opened = true;
+      wantMusic = true;
+      if (audio && audio.src) audio.play().catch(() => {});
+      gsap.timeline()
+        .to(".gate-inner", { scale: 0.9, opacity: 0, duration: 0.5, ease: "power2.in" })
+        .to("#gate", { autoAlpha: 0, duration: 0.8 }, "-=0.2")
+        .add(() => {
+          gatePulse.kill();
+          document.body.classList.remove("locked");
+          ScrollTrigger.refresh();
+        })
+        .add(() => introTl.play(0), 0.3);
+    });
+
+    /* ---------- Putar ulang ---------- */
+    $("#replayBtn").addEventListener("click", () => {
+      gsap.to(window, {
+        scrollTo: 0, duration: REDUCED ? 0 : 2.2, ease: "power2.inOut",
+        onComplete: () => {
+          // nyalakan lagi lilin
+          candles.forEach((c) => {
+            c.lit = true;
+            gsap.to(c.flame.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: "back.out(2)" });
+          });
+          wishTl.pause(0);
+          gsap.set("#candleInstr", { opacity: 1, y: 0 });
+          gsap.set(intro, { z: 14, y: 3, light: 0 });
+          introTl.restart();
+        },
+      });
+    });
+  </script>
+</body>
+</html>

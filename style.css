@@ -1,0 +1,375 @@
+/* =========================================================
+   Tema: pink pastel, peach, ungu lembut, aksen emas
+   ========================================================= */
+:root {
+  --pink: #f7c6d9;
+  --peach: #ffd5bf;
+  --lav: #cdb8f6;
+  --gold: #e8c27a;
+  --gold-soft: #f6dca0;
+  --ink: #fff5f8;
+  --muted: rgba(255, 240, 246, 0.78);
+  --serif: "Playfair Display", Georgia, serif;
+  --sans: "Poppins", system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--sans);
+  color: var(--ink);
+  background-color: #0a0b22;
+  background-image: linear-gradient(180deg, #07091c 0%, #1b1240 55%, #2b1747 100%);
+  background-attachment: fixed;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+/* Scroll dikunci sampai tombol kejutan diklik */
+body.locked { overflow: hidden; height: 100vh; }
+
+/* Canvas Three.js: tetap di belakang semua section */
+#webgl {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  z-index: 0;
+  touch-action: pan-y;
+}
+
+main { position: relative; z-index: 1; }
+section { position: relative; width: 100%; }
+
+.panel {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 2rem 1.25rem;
+}
+
+/* ---------- Tombol umum ---------- */
+.btn {
+  position: relative;
+  font-family: var(--sans);
+  font-size: clamp(1rem, 2.2vw, 1.15rem);
+  font-weight: 500;
+  padding: 0.95rem 2.2rem;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: linear-gradient(135deg, var(--gold-soft), #eeb0c8 60%, var(--lav));
+  color: #2a1536;
+  cursor: pointer;
+  box-shadow: 0 0 34px rgba(246, 200, 160, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.btn:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+
+/* ---------- 1. Gate ---------- */
+#gate {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 50%, rgba(30, 18, 60, 0.78), rgba(5, 6, 20, 0.96));
+}
+.gate-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.6rem;
+  text-align: center;
+  padding: 1.5rem;
+}
+.gate-hint {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1.2rem, 3vw, 1.8rem);
+  color: var(--muted);
+}
+.btn-wrap { position: relative; display: grid; place-items: center; }
+.pulse {
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 2px solid rgba(246, 220, 160, 0.7);
+  pointer-events: none;
+}
+
+/* ---------- Tombol musik ---------- */
+.mute {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 40;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid rgba(246, 220, 160, 0.5);
+  background: rgba(20, 12, 40, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 1.2rem;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* ---------- 2. Hero ---------- */
+#hero { justify-content: flex-start; padding-top: clamp(4.5rem, 13vh, 9rem); }
+#title {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(2.1rem, 6.2vw, 5.2rem);
+  line-height: 1.1;
+  visibility: hidden;
+  text-shadow: 0 0 24px rgba(255, 190, 220, 0.35);
+  font-kerning: none;
+  text-rendering: optimizeSpeed;
+}
+#title .t1, #title .t2 { display: block; }
+#title .t2 { color: var(--gold-soft); font-style: italic; }
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 0.9rem;
+  padding: 0.35rem 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 220, 160, 0.45);
+  color: var(--gold-soft);
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+}
+.eyebrow:empty { display: none; }
+.sub {
+  margin-top: 1rem;
+  color: var(--muted);
+  font-weight: 300;
+  font-size: clamp(0.95rem, 1.6vw, 1.15rem);
+}
+.scroll-hint {
+  position: absolute;
+  bottom: 2rem;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: max-content;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+/* ---------- 3. Tiup lilin ---------- */
+#candle { justify-content: flex-end; padding-bottom: clamp(3rem, 10vh, 6rem); }
+.instr {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  padding: 0.7rem 1.4rem;
+  border-radius: 999px;
+  background: rgba(20, 12, 40, 0.45);
+  border: 1px solid rgba(246, 220, 160, 0.35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.wish {
+  position: absolute;
+  top: 12vh;
+  left: 0;
+  right: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(2.4rem, 7vw, 5rem);
+  color: var(--gold-soft);
+  text-shadow: 0 0 30px rgba(255, 200, 140, 0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Judul section ---------- */
+.section-title {
+  font-family: var(--serif);
+  font-size: clamp(2rem, 4.5vw, 3.4rem);
+  color: #ffe3ee;
+  text-align: center;
+}
+.section-title::after {
+  content: "";
+  display: block;
+  width: 64px;
+  height: 2px;
+  margin: 0.7rem auto 0;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+/* ---------- 4. Galeri ---------- */
+.gallery-inner {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6vh 5vw;
+}
+/* Foto gaya polaroid */
+.photo-card { margin: 2rem 0 0; width: min(78vw, 380px, 48vh); }
+.card-inner {
+  background: #fffaf3;
+  padding: 14px 14px 0;
+  border-radius: 6px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), 0 0 40px rgba(246, 200, 160, 0.18);
+  will-change: transform;
+}
+.photo {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 3px;
+  background: linear-gradient(135deg, var(--pink), var(--peach) 50%, var(--lav));
+}
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo .ph {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  font-family: var(--serif);
+  font-style: italic;
+  color: #5b3a55;
+  font-size: 1.3rem;
+}
+.card.is-placeholder .ph { display: grid; }
+.photo-card figcaption {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1.1rem, 2.2vw, 1.4rem);
+  color: #a0526f;
+  text-align: center;
+  padding: 0.75rem 0 0.9rem;
+}
+
+/* ---------- 5. Surat ---------- */
+#letter { height: 100vh; height: 100svh; overflow: hidden; }
+.letter-stage {
+  position: relative;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.letter-title { position: absolute; top: 8vh; left: 0; right: 0; }
+.envelope { position: relative; width: min(84vw, 440px); aspect-ratio: 3 / 2; margin-top: clamp(5rem, 24vh, 13rem); }
+.env-back {
+  position: absolute;
+  inset: 0;
+  background: #d99ab4;
+  border-radius: 10px;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+  z-index: 0;
+}
+.env-paper {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 6%;
+  height: 88%;
+  background: #fffaf3 repeating-linear-gradient(180deg, transparent 0 22px, rgba(200, 150, 170, 0.25) 22px 23px);
+  border-radius: 6px;
+  z-index: 1;
+}
+.env-front {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, #f5c9d8, #eab0c6);
+  clip-path: polygon(0 0, 50% 58%, 100% 0, 100% 100%, 0 100%);
+  border-radius: 10px;
+  z-index: 2;
+}
+.env-flap {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 62%;
+  background: linear-gradient(180deg, #e7a3bd, #f2bfd1);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  z-index: 3;
+}
+.env-seal {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f8dc9c, #c99a45);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+  z-index: 4;
+}
+.paper {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  width: min(88vw, 540px);
+  max-height: 78vh;
+  overflow-y: auto;
+  background: #fffaf3;
+  color: #4d2f42;
+  border-radius: 14px;
+  padding: clamp(1.4rem, 4vw, 2.6rem);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  z-index: 5;
+  opacity: 0;
+  text-align: left;
+  font-size: clamp(0.92rem, 1.4vw, 1.05rem);
+  line-height: 1.75;
+}
+.paper .line:first-child {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.4em;
+  color: #a0526f;
+  margin-bottom: 0.4rem;
+}
+.paper .line.spacer { height: 0.8em; }
+
+/* ---------- 6. Penutup ---------- */
+#finale { justify-content: center; gap: 2.2rem; }
+.finale-text {
+  font-family: var(--serif);
+  font-size: clamp(1.8rem, 4.6vw, 3.6rem);
+  max-width: 900px;
+  line-height: 1.25;
+  text-shadow: 0 0 30px rgba(255, 180, 220, 0.45);
+}
+
+/* ---------- Mobile ---------- */
+@media (max-width: 767px) {
+  .letter-title { top: 6vh; }
+}
+
+/* ---------- HP landscape / layar pendek ---------- */
+@media (orientation: landscape) and (max-height: 500px) {
+  #hero { padding-top: 1.2rem; }
+  #title { font-size: clamp(1.5rem, 8.5vh, 2.4rem); }
+  .sub { margin-top: 0.4rem; font-size: 0.85rem; }
+  .scroll-hint { bottom: 0.8rem; }
+  .wish { top: 4vh; font-size: clamp(1.8rem, 11vh, 3rem); }
+  #candle { padding-bottom: 1.2rem; }
+  .gallery-inner { padding: 3vh 5vw; }
+  .section-title { font-size: clamp(1.4rem, 8vh, 2rem); }
+  .section-title::after { margin-top: 0.4rem; }
+  .photo-card { margin-top: 0.8rem; width: min(40vh * 0.8 + 28px, 260px); }
+  .photo-card figcaption { padding: 0.4rem 0 0.5rem; font-size: 0.95rem; }
+  .letter-title { display: none; }
+  .envelope { width: min(84vw, 440px, 90vh); margin-top: 18vh; }
+  .paper { top: 50%; max-height: 90vh; padding: 1rem 1.4rem; font-size: 0.85rem; line-height: 1.6; }
+  .finale-text { font-size: clamp(1.4rem, 9vh, 2.2rem); }
+  #finale { gap: 1rem; }
+}
+
